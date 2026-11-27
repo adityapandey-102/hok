@@ -30,6 +30,10 @@ export interface CreateEventPayload {
   timeZone?: string;
   location?: string | null;
   description?: string | null;
+  /** Round 6: show the description to the client in the portal. */
+  descriptionVisibleToClient?: boolean;
+  /** Round 6: the post caption / content; the client always sees it. */
+  caption?: string | null;
   assignedTeam?: string[];
   /** Round 4: make the new event a part of a stage of another event or task (same client as the parent). */
   parent?: WorkParentRef;
@@ -43,6 +47,8 @@ export interface UpdateEventPayload {
   timeZone?: string;
   location?: string | null;
   description?: string | null;
+  descriptionVisibleToClient?: boolean;
+  caption?: string | null;
   assignedTeam?: string[];
   state?: EventState;
   version: number;
@@ -73,6 +79,11 @@ export const eventsApi = {
 
   update(id: string, payload: UpdateEventPayload): Promise<{ event: EventDetail }> {
     return apiFetch(`/events/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+  },
+
+  /** Permanent delete (round 6): the Admin or the creator; 409 EVENT_HAS_PARTS while it has parts. */
+  remove(id: string): Promise<null> {
+    return apiFetch(`/events/${id}`, { method: "DELETE" });
   },
 
   moveStage(

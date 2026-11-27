@@ -59,6 +59,12 @@ export interface EventEntity {
   timeZone: string;
   location: string | null;
   description: string | null;
+  /** Round 6: "Caption / content" -- the client always sees it in the portal. */
+  caption: string | null;
+  /** Round 6: when true the client also sees the description in the portal (internal otherwise). */
+  descriptionVisibleToClient: boolean;
+  /** Round 6: who created the event (null if that account is gone); the creator may delete it. */
+  createdById: string | null;
   assignedTeam: string[];
   templateId: string | null;
   templateName: string;
@@ -89,6 +95,8 @@ export interface EventDetailRecord extends EventEntity {
 
 /** GET /events/:id and every write's response: the event with its stages, recent history, team names, approvals (round 3) and parts (round 4). */
 export interface EventDetail extends Omit<EventDetailRecord, "approvalRecords" | "parentRef" | "depth" | "parentRecord" | "childRows" | "childTotal"> {
+  /** Round 6: this caller may delete the event (the Admin, or its creator). */
+  canDelete: boolean;
   approvals: Approval[];
   /** The stage that stops forward moves right now (it needs an approval, or has unfinished parts), or null. */
   nextBlockedBy: { stageId: string; stageName: string; reason: "approval" | "children"; openChildren: number } | null;
@@ -99,8 +107,8 @@ export interface EventDetail extends Omit<EventDetailRecord, "approvalRecords" |
   hiddenChildren: number;
 }
 
-/** A list / calendar row: no description or team; the current stage's name and position for the tracker. */
-export interface EventSummaryEntity {
+/** A list / calendar row as the repository reads it: no description, caption or team; the current stage's name and position for the tracker. */
+export interface EventSummaryRow {
   id: string;
   clientId: string;
   clientName: string;
@@ -117,5 +125,13 @@ export interface EventSummaryEntity {
   currentStageName: string;
   currentStagePosition: number;
   stageCount: number;
+  /** Round 6: whether the description is shown to the client; who created the event. */
+  descriptionVisibleToClient: boolean;
+  createdById: string | null;
   version: number;
+}
+
+/** A list / calendar item: the row plus whether THIS caller may delete it (round 6). */
+export interface EventSummaryEntity extends EventSummaryRow {
+  canDelete: boolean;
 }

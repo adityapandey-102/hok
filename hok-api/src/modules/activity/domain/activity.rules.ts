@@ -90,6 +90,8 @@ function describeAudit(r: ActivityRow, who: string): string {
       return `${who} created ${theEvent}`;
     case "event.updated":
       return `${who} updated ${theEvent}`;
+    case "event.deleted":
+      return `${who} deleted an event`;
     case "personal_event.created":
       return `${who} added a personal event`;
     case "personal_event.updated":

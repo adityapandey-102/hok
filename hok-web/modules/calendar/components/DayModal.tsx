@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { dayRange, formatDayLabel, formatTimeInZone, itemsOnDay, itemsStartingOnDay, type DayKey, type Todo } from "../../../lib/domain";
-import { untilLabel } from "./CalendarChip";
+import { CompletedCheck, lookClass, untilLabel } from "./CalendarChip";
 import { isApiErrorCode } from "../../../lib/api/client";
 import { todosApi } from "../../todos/api/todosApi";
 import { TickBox, UrgencyPill, describeTodoError } from "../../todos/components/todoUi";
@@ -143,10 +143,13 @@ export function DayModal({
                   <Link
                     href={it.href}
                     data-testid="day-item"
-                    className={`flex items-center gap-2 rounded-app-sm border px-2.5 py-2 text-sm transition-colors hover:border-text-secondary ${TYPE_CHIP_CLASSES[it.type]} ${it.state !== "active" ? "line-through opacity-60" : ""}`}
+                    className={`flex items-center gap-2 rounded-app-sm border px-2.5 py-2 text-sm transition-colors hover:border-text-secondary ${TYPE_CHIP_CLASSES[it.type]} ${lookClass(it)}`}
                   >
                     <span className="w-16 shrink-0 text-xs font-semibold">{time(it)}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{it.title}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      <CompletedCheck look={it.look} />
+                      {it.title}
+                    </span>
                     {untilLabel(it, zone) && <span className="shrink-0 text-xs text-text-muted">{untilLabel(it, zone)}</span>}
                     {it.clientName && <span className="max-w-[40%] shrink truncate text-xs text-text-muted">{it.clientName}</span>}
                   </Link>
@@ -162,9 +165,12 @@ export function DayModal({
                   <Link
                     href={it.href}
                     data-testid="day-item"
-                    className={`flex items-center gap-2 rounded-app-sm border px-2.5 py-2 text-sm transition-colors hover:border-text-secondary ${TYPE_CHIP_CLASSES[it.type]} ${it.state !== "active" ? "line-through opacity-60" : ""}`}
+                    className={`flex items-center gap-2 rounded-app-sm border px-2.5 py-2 text-sm transition-colors hover:border-text-secondary ${TYPE_CHIP_CLASSES[it.type]} ${lookClass(it)}`}
                   >
-                    <span className="min-w-0 flex-1 truncate font-medium">{it.title}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      <CompletedCheck look={it.look} />
+                      {it.title}
+                    </span>
                     <span className="shrink-0 text-xs text-text-muted">{untilLabel(it, zone)}</span>
                     {it.clientName && <span className="max-w-[40%] shrink truncate text-xs text-text-muted">{it.clientName}</span>}
                   </Link>
@@ -236,7 +242,10 @@ export function DayModal({
                     className={`flex w-full items-center gap-2 rounded-app-sm border px-2.5 py-2 text-left text-sm transition-colors hover:border-text-secondary ${TYPE_CHIP_CLASSES.personal}`}
                   >
                     <span className="w-16 shrink-0 text-xs font-semibold">{time(it)}</span>
-                    <span className="min-w-0 flex-1 truncate font-medium">{it.title}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium">
+                      <CompletedCheck look={it.look} />
+                      {it.title}
+                    </span>
                     {it.clientName && <span className="max-w-[40%] shrink truncate text-xs text-text-muted">{it.clientName}</span>}
                   </button>
                 </li>

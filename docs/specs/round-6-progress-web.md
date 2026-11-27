@@ -1,0 +1,6 @@
+- eventLook rule (lib/domain/utils/eventLook.ts + tests), StatusPill icon, EventLookPill: done.
+- Look used in CalendarChip, DayModal, calendar legend, EventsTab, event page header, dashboard widgets, portal rows/calendar/sheet: done.
+- Delete event (DeleteEventDialog, eventsApi.remove, Manage event button on canDelete): done.
+- Event form (description switch, Caption field + counter), event page tags, portal caption (Copy) and description: done.
+- Unit/component tests (eventLook, calendarItems, EventComponents, PortalComponents): done. lint, typecheck, unit 319/319 green.
+- e2e/event-delete.spec.ts 3/3 green; visual check at 390 and 1280 done (shots in scratchpad round-6-web). Also fixed ?tab= deep link 500 (isWorkspaceTab moved to modules/clients/workspaceTabs.ts).

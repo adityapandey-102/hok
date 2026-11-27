@@ -3,7 +3,8 @@ import { CountUp } from "../../../components/ui/CountUp";
 import { Icon, type IconName } from "../../../components/ui/Icon";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { StatusPill } from "../../../components/ui/StatusPill";
-import { ROLE_LABELS, formatTimeInZone } from "../../../lib/domain";
+import { EventLookPill } from "../../../components/ui/EventLookPill";
+import { ROLE_LABELS, eventLook, eventTitleClass, formatTimeInZone } from "../../../lib/domain";
 import { COMMENT_STATUS_LABELS, STATUS_TONES as COMMENT_TONES } from "../../client-comments/lib/commentStatus";
 import { PriorityPill } from "../../staff-tasks/components/taskUi";
 import type { DashboardComment, DashboardEvent, DashboardTask, DashboardTaskComment, StageGroup, TaskStatusCounts, WorkloadRow } from "../api/dashboardApi";
@@ -172,11 +173,16 @@ export function EventRows({ events, zone, empty }: { events: DashboardEvent[]; z
   if (events.length === 0) return <EmptyState compact icon="calendar" title={empty} />;
   return (
     <ul className="divide-y divide-border-light">
-      {events.map((e) => (
+      {events.map((e) => {
+        const look = eventLook(e);
+        return (
         <RowLink key={e.id} href={`/app/events/${e.id}`}>
           <EventDate iso={e.startsAt} zone={zone} />
           <span className="min-w-0 flex-1">
-            <span className={`block truncate text-[13.5px] font-medium text-text-primary ${e.state === "cancelled" ? "line-through opacity-60" : ""}`}>{e.title}</span>
+            <span className="flex items-center gap-2">
+              <span className={`min-w-0 truncate text-[13.5px] font-medium text-text-primary ${eventTitleClass(look)}`}>{e.title}</span>
+              <EventLookPill look={look} />
+            </span>
             <span className="block truncate text-xs text-text-muted">
               {e.clientName} · {formatTimeInZone(e.startsAt, zone)}
             </span>
@@ -193,7 +199,8 @@ export function EventRows({ events, zone, empty }: { events: DashboardEvent[]; z
             </span>
           </span>
         </RowLink>
-      ))}
+        );
+      })}
     </ul>
   );
 }

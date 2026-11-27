@@ -1,5 +1,5 @@
 import type { ApproverToken, ParentFacts, ParentRef, WorkKind } from "../../../../domain";
-import type { EventDetailRecord, EventEntity, EventStage, EventState, EventSummaryEntity, EventType } from "../../domain/event.entity";
+import type { EventDetailRecord, EventEntity, EventStage, EventState, EventSummaryRow, EventType } from "../../domain/event.entity";
 import type { EventClient, EventTemplate } from "../../domain/event.rules";
 
 /** List filters; `ownerId` (events of clients whose team includes this person) already resolved from the caller's scope by the service. */
@@ -27,6 +27,8 @@ export interface NewEventRecord {
   timeZone: string;
   location: string | null;
   description: string | null;
+  caption: string | null;
+  descriptionVisibleToClient: boolean;
   assignedTeam: string[];
   templateId: string;
   templateName: string;
@@ -47,8 +49,17 @@ export interface EventChanges {
   timeZone?: string;
   location?: string | null;
   description?: string | null;
+  caption?: string | null;
+  descriptionVisibleToClient?: boolean;
   assignedTeam?: string[];
   state?: EventState;
+}
+
+/** What a delete removed, for the audit entry and the parent's "stage may be clear" check. */
+export interface DeletedEventInfo {
+  title: string;
+  clientId: string;
+  parentRef: ParentRef | null;
 }
 
 /** What a back move dropped: approvals that no longer count, and pending requests cancelled. */
@@ -66,7 +77,7 @@ export interface StageMoveEntry {
 /** Persistence contract for events -- data access only, every multi-step write in one transaction. */
 export interface EventsRepositoryPort {
   /** One page joined to client name and current stage (no per-row queries). */
-  findMany(filters: EventListFilters, page: EventPage): Promise<EventSummaryEntity[]>;
+  findMany(filters: EventListFilters, page: EventPage): Promise<EventSummaryRow[]>;
   countMany(filters: EventListFilters): Promise<number>;
   /** The event + stages + recent history (newest first, capped) + team names + approval rounds (newest first, capped); null if missing. */
   findDetail(id: string): Promise<EventDetailRecord | null>;
@@ -86,6 +97,13 @@ export interface EventsRepositoryPort {
   create(record: NewEventRecord, guard: (client: EventClient) => void, guardParent?: (parent: ParentFacts) => void): Promise<string>;
   /** Lock the event (FOR UPDATE), let `decide` check it and return the changes, apply them + bump the version. */
   update(id: string, decide: (current: EventEntity) => EventChanges): Promise<void>;
+  /**
+   * Round 6: permanent delete in one transaction. Locks the event (FOR UPDATE; a part being added reads its parent FOR SHARE,
+   * so it either commits first and is counted, or waits), lets `guard` check it, with the number of its parts (child events +
+   * child tasks, finished or not), then deletes the row. The database cascades stages, history and approvals, and nulls
+   * `event_id` on assets, comments, to-dos and tasks.
+   */
+  delete(id: string, guard: (current: EventEntity, partCount: number) => void): Promise<DeletedEventInfo>;
   /**
    * Lock the event, let `decide` check it against its stages and return the
    * target stage, then set it as current, bump the version and append the

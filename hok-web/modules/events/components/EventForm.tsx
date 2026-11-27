@@ -19,6 +19,7 @@ import { FieldError, FieldLabel, Input } from "../../../components/ui/Field";
 import { Select, Textarea } from "../../../components/ui/Select";
 import { SearchSelect } from "../../../components/ui/SearchSelect";
 import { Icon } from "../../../components/ui/Icon";
+import { Switch } from "../../../components/ui/Switch";
 
 export interface EventFormValues {
   templateId?: string;
@@ -29,8 +30,16 @@ export interface EventFormValues {
   timeZone: string;
   location: string | null;
   description: string | null;
+  /** Round 6: the description is shown to the client too. */
+  descriptionVisibleToClient: boolean;
+  /** Round 6: the post caption / content, always visible to the client. */
+  caption: string | null;
   assignedTeam: string[] | undefined;
 }
+
+/** The caption limit (the API's), and the length from which the counter shows. */
+export const CAPTION_MAX = 5000;
+export const CAPTION_COUNTER_FROM = 4500;
 
 /**
  * Create / edit / reschedule form. Start and end are typed as wall-clock times
@@ -73,6 +82,8 @@ export function EventForm({
   const [end, setEnd] = useState(event ? isoToZonedInput(event.endsAt, event.timeZone) : defaultDate ? `${defaultDate}T10:00` : "");
   const [location, setLocation] = useState(event?.location ?? "");
   const [description, setDescription] = useState(event?.description ?? "");
+  const [descriptionVisible, setDescriptionVisible] = useState(event?.descriptionVisibleToClient ?? false);
+  const [caption, setCaption] = useState(event?.caption ?? "");
   const [team, setTeam] = useState<string[]>(event?.assignedTeam ?? []);
   // Display names for the team chips: the event's own team list, plus each new pick.
   const [teamNames, setTeamNames] = useState<Record<string, string>>(() => Object.fromEntries((event?.team ?? []).map((m) => [m.id, m.fullName])));
@@ -101,6 +112,8 @@ export function EventForm({
       timeZone: zone,
       location: location.trim() || null,
       description: description.trim() || null,
+      descriptionVisibleToClient: descriptionVisible,
+      caption: caption.trim() || null,
       assignedTeam: canPickTeam ? team : undefined,
     });
     setSaving(false);
@@ -166,6 +179,21 @@ export function EventForm({
         <div className="sm:col-span-2">
           <FieldLabel htmlFor="ev-description">Description</FieldLabel>
           <Textarea id="ev-description" rows={3} value={description} maxLength={5000} onChange={(e) => setDescription(e.target.value)} />
+          <div className="mt-2.5">
+            <Switch id="ev-description-visible" checked={descriptionVisible} onChange={setDescriptionVisible} label="Show the description to the client" hint="Off: only your team sees it." />
+          </div>
+        </div>
+        <div className="sm:col-span-2">
+          <FieldLabel htmlFor="ev-caption">Caption / content</FieldLabel>
+          <Textarea id="ev-caption" rows={4} value={caption} maxLength={CAPTION_MAX} aria-describedby="ev-caption-hint" onChange={(e) => setCaption(e.target.value)} />
+          <p id="ev-caption-hint" className="mt-1.5 flex justify-between gap-3 text-xs text-text-muted">
+            <span>The client sees this in the portal, for example the post caption.</span>
+            {caption.length >= CAPTION_COUNTER_FROM && (
+              <span data-testid="caption-counter" className={caption.length >= CAPTION_MAX ? "text-error" : ""}>
+                {caption.length}/{CAPTION_MAX}
+              </span>
+            )}
+          </p>
         </div>
       </div>
 

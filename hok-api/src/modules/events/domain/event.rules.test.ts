@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "../../../common/errors/app-error";
 import {
+  assertCanDeleteEvent,
   assertClientUsable,
   assertClientWritable,
+  assertNoParts,
+  canDeleteEvent,
   assertEventTimes,
   assertEventVersion,
   assertEventVisible,
@@ -129,5 +132,22 @@ describe("resolveRange", () => {
     expect(resolveRange("2026-10-01T00:00:00Z", "2026-11-01T00:00:00Z")).toEqual({ from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" });
     expect(codeOf(() => resolveRange("2026-10-01T00:00:00Z", "2026-10-01T00:00:00Z"))).toBe("EVENT_RANGE_INVALID");
     expect(codeOf(() => resolveRange("2026-10-01T00:00:00Z", "2027-01-02T00:00:00Z"))).toBe("EVENT_RANGE_INVALID");
+  });
+});
+
+describe("canDeleteEvent (round 6)", () => {
+  it("the Admin or the creator, nobody else", () => {
+    expect(canDeleteEvent({ userId: "a", role: "admin" }, "rohan")).toBe(true);
+    expect(canDeleteEvent({ userId: "a", role: "admin" }, null)).toBe(true);
+    expect(canDeleteEvent({ userId: "rohan", role: "social_media_manager" }, "rohan")).toBe(true);
+    expect(canDeleteEvent({ userId: "sara", role: "marketing_manager" }, "rohan")).toBe(false);
+    expect(canDeleteEvent({ userId: "sara", role: "marketing_manager" }, null)).toBe(false);
+    expect(codeOf(() => assertCanDeleteEvent({ userId: "sara", role: "project_manager" }, "rohan"))).toBe("EVENT_FORBIDDEN");
+    expect(codeOf(() => assertCanDeleteEvent({ userId: "rohan", role: "social_media_manager" }, "rohan"))).toBeNull();
+  });
+
+  it("parts block the delete (409 EVENT_HAS_PARTS)", () => {
+    expect(codeOf(() => assertNoParts(0))).toBeNull();
+    expect(codeOf(() => assertNoParts(1))).toBe("EVENT_HAS_PARTS");
   });
 });

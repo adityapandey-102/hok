@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { LinkifiedText } from "../../../components/ui/LinkifiedText";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   approvedStageIds,
   blockedByWithPosition,
@@ -10,6 +11,8 @@ import {
   describeEventTime,
   EVENT_STATE_LABELS,
   EVENT_TYPE_LABELS,
+  eventLook,
+  eventTitleClass,
   formatDate,
   hasCapability,
   isMoveBlocked,
@@ -31,7 +34,8 @@ import { StatusPill } from "../../../components/ui/StatusPill";
 import { useToast } from "../../../components/ui/Toast";
 import { useConfirm } from "../../../components/ui/ConfirmDialog";
 import { EventForm, type EventFormValues } from "./EventForm";
-import { EVENT_STATE_TONES } from "./EventsTab";
+import { EventLookPill } from "../../../components/ui/EventLookPill";
+import { DeleteEventDialog } from "./DeleteEventDialog";
 import { StageTracker } from "./StageTracker";
 import { PartOf } from "../../work-tree/components/PartOf";
 import { PartsSection } from "../../work-tree/components/PartsSection";
@@ -50,6 +54,8 @@ export function EventDetailClient({
 }) {
   const { showToast } = useToast();
   const confirm = useConfirm();
+  const router = useRouter();
+  const [deleting, setDeleting] = useState(false);
   const [event, setEvent] = useState<EventDetail>(initialEvent);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -62,6 +68,7 @@ export function EventDetailClient({
   const readOnly = event.clientStatus === "archived";
   const canMove = !readOnly && event.state === "active";
   const currentStage = event.stages.find((s) => s.id === event.currentStageId);
+  const look = eventLook({ state: event.state, currentStagePosition: currentStage?.position, stageCount: event.stages.length });
   const currentName = currentStage?.name ?? "";
   const currentPos = currentStage?.position ?? 0;
   const blockedBy = blockedByWithPosition(event.nextBlockedBy, event.stages);
@@ -126,6 +133,8 @@ export function EventDetailClient({
         timeZone: values.timeZone,
         location: values.location,
         description: values.description,
+        descriptionVisibleToClient: values.descriptionVisibleToClient,
+        caption: values.caption,
         ...(values.assignedTeam ? { assignedTeam: values.assignedTeam } : {}),
         version: event.version,
       });
@@ -161,6 +170,21 @@ export function EventDetailClient({
     }
   }
 
+  async function handleDelete(): Promise<string | null> {
+    try {
+      await eventsApi.remove(event.id);
+    } catch (err) {
+      if (isApiErrorCode(err, "EVENT_HAS_PARTS")) return err.message || "This event has parts. Delete or finish them first, then delete the event.";
+      if (isApiErrorCode(err, "CLIENT_ARCHIVED")) return "This client is archived and read-only.";
+      if (isApiErrorCode(err, "EVENT_FORBIDDEN")) return "Only the Admin or the person who created this event can delete it.";
+      if (isApiErrorCode(err, "EVENT_NOT_FOUND")) return "This event no longer exists.";
+      return err instanceof Error ? err.message : "Failed to delete the event";
+    }
+    showToast("Event deleted", "success");
+    router.push(`/app/clients/${event.clientId}?tab=events`);
+    return null;
+  }
+
   const share = event.stages.length > 0 ? Math.round((currentPos / event.stages.length) * 100) : 0;
   const manageable = !editing && !readOnly;
 
@@ -176,8 +200,10 @@ export function EventDetailClient({
         <div className="min-w-0">
           <PartOf parent={event.parent} />
           <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
-            <h1 className="page-title break-words">{event.title}</h1>
-            <span className="mt-2.5 lg:mt-3.5"><StatusPill label={EVENT_STATE_LABELS[event.state]} tone={EVENT_STATE_TONES[event.state]} /></span>
+            <h1 className={`page-title break-words ${eventTitleClass(look)}`}>{event.title}</h1>
+            <span className="mt-2.5 lg:mt-3.5">
+              <EventLookPill look={look} activeLabel={EVENT_STATE_LABELS.active} />
+            </span>
           </div>
           <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-[13px] text-text-secondary">
             <li className="flex min-w-0 items-center gap-1.5">
@@ -282,7 +308,8 @@ export function EventDetailClient({
                 <Row label="Ends" value={end.primary} extra={end.secondary} />
                 {event.location && <Row label="Location" value={<LinkifiedText text={event.location} />} />}
                 {event.team.length > 0 && <Row label="Team" value={event.team.map((t) => t.fullName).join(", ")} />}
-                {event.description && <Row label="Description" value={event.description} />}
+                {event.caption && <TextRow label="Caption / content" visible text={event.caption} />}
+                {event.description && <TextRow label="Description" visible={event.descriptionVisibleToClient} text={event.description} />}
               </dl>
             </Panel>
 
@@ -381,9 +408,30 @@ export function EventDetailClient({
                 <Icon name="refresh" size={16} /> Reactivate
               </Button>
             )}
+            {event.canDelete && (
+              <Button variant="danger" disabled={busy} onClick={() => setDeleting(true)} className="sm:ml-auto">
+                <Icon name="trash" size={16} /> Delete event
+              </Button>
+            )}
           </div>
         </Panel>
       )}
+      <DeleteEventDialog open={deleting} eventTitle={event.title} onClose={() => setDeleting(false)} onConfirm={handleDelete} />
+    </div>
+  );
+}
+
+/** A long text (caption, description) under its label, tagged with who sees it. Links are clickable. */
+function TextRow({ label, visible, text }: { label: string; visible: boolean; text: string }) {
+  return (
+    <div className="px-5 py-3">
+      <dt className="flex flex-wrap items-center gap-2 text-[15px] text-text-primary">
+        {label}
+        <StatusPill label={visible ? "Visible to client" : "Internal"} tone={visible ? "green" : "gray"} />
+      </dt>
+      <dd className="mt-1 text-[15px] break-words whitespace-pre-wrap text-text-secondary">
+        <LinkifiedText text={text} />
+      </dd>
     </div>
   );
 }

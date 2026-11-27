@@ -29,6 +29,8 @@ export function toPortalEvent(e: PortalEvent): PortalEvent {
 export function toPortalEventDetail(e: PortalEventDetail): PortalEventDetail {
   return {
     ...toPortalEvent(e),
+    caption: e.caption,
+    description: e.description,
     updates: e.updates.map((u) => ({ stageName: u.stageName, note: u.note, createdAt: u.createdAt })),
     assets: e.assets.map((a) => ({ id: a.id, title: a.title, url: a.url, type: a.type, stageName: a.stageName, stagePosition: a.stagePosition, createdAt: a.createdAt })),
     pendingApproval: e.pendingApproval

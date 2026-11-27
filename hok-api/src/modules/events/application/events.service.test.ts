@@ -65,6 +65,9 @@ function event(o: Partial<EventEntity> = {}): EventEntity {
     timeZone: "Asia/Kolkata",
     location: null,
     description: null,
+    caption: null,
+    descriptionVisibleToClient: false,
+    createdById: "rohan",
     assignedTeam: [],
     templateId: "t1",
     templateName: "Photo Shoot",
@@ -176,6 +179,17 @@ class FakeRepo implements EventsRepositoryPort {
     if (!current) return Promise.reject(new AppError(404, "nf", "EVENT_NOT_FOUND"));
     this.events.set(id, { ...current, ...(decide(current) as Partial<EventEntity>), version: current.version + 1 });
     return Promise.resolve();
+  }
+  /** Round 6: how many parts (child events + tasks) each event has. */
+  parts = new Map<string, number>();
+  deleted: string[] = [];
+  delete(id: string, guard: (current: EventEntity, partCount: number) => void) {
+    const current = this.events.get(id);
+    if (!current) return Promise.reject(new AppError(404, "nf", "EVENT_NOT_FOUND"));
+    guard(current, this.parts.get(id) ?? 0);
+    this.events.delete(id);
+    this.deleted.push(id);
+    return Promise.resolve({ title: current.title, clientId: current.clientId, parentRef: current.parentRef });
   }
   moveStage(
     id: string,
@@ -553,6 +567,60 @@ describe("EventsService", () => {
       repo.parentRecord = { kind: "event", id: "p1", title: "10 reels", stageId: "ps1", stageName: "Production", teamIds: ["sara"], assigneeId: null, assignedBy: null };
       expect((await service.get(ADMIN, "e1")).parent).toEqual({ kind: "event", id: "p1", title: "10 reels", stageId: "ps1", stageName: "Production" });
       expect((await service.get(ROHAN, "e1")).parent).toBeNull(); // Rohan isn't on the parent's client team
+    });
+  });
+
+  describe("delete (round 6)", () => {
+    const NEHA: EventsCaller = { userId: "neha", role: "project_manager" };
+    beforeEach(() => {
+      repo.events.set("e1", event({ teamIds: ["rohan", "neha"], createdById: "rohan" }));
+    });
+
+    it("the creator and the Admin delete; the audit entry names the title and client", async () => {
+      await service.delete(ROHAN, "e1");
+      expect(repo.deleted).toEqual(["e1"]);
+      expect(audit[0]).toMatchObject({ action: "event.deleted", entityId: "e1", metadata: { title: "Diwali shoot", clientId: "c1" } });
+      repo.events.set("e1", event({ teamIds: ["rohan"], createdById: "rohan" }));
+      await service.delete(ADMIN, "e1");
+      expect(repo.deleted).toEqual(["e1", "e1"]);
+    });
+
+    it("another team manager is refused (403 EVENT_FORBIDDEN); one who cannot see it gets 404; an unknown id 404", async () => {
+      expect(await codeOf(service.delete(NEHA, "e1"))).toBe("EVENT_FORBIDDEN");
+      expect(await codeOf(service.delete(SARA, "e1"))).toBe("EVENT_NOT_FOUND");
+      expect(await codeOf(service.delete(ADMIN, "nope"))).toBe("EVENT_NOT_FOUND");
+      expect(repo.deleted).toEqual([]);
+      expect(audit).toEqual([]);
+    });
+
+    it("an archived client or an event with parts is a 409, and nothing is deleted or audited", async () => {
+      repo.events.set("e1", event({ clientStatus: "archived" }));
+      expect(await codeOf(service.delete(ROHAN, "e1"))).toBe("CLIENT_ARCHIVED");
+      repo.events.set("e1", event({}));
+      repo.parts.set("e1", 2);
+      expect(await codeOf(service.delete(ROHAN, "e1"))).toBe("EVENT_HAS_PARTS");
+      expect(repo.deleted).toEqual([]);
+      expect(audit).toEqual([]);
+    });
+
+    it("a deleted part asks the work tree to re-check its parent's stage", async () => {
+      const parentRef: ParentRef = { kind: "event", id: "p1", stageId: "ps1" };
+      repo.events.set("e1", event({ parentRef, depth: 2 }));
+      await service.delete(ROHAN, "e1");
+      expect(cleared).toEqual([{ parent: parentRef, actorId: "rohan" }]);
+    });
+
+    it("the detail says who can delete, and the new fields round-trip", async () => {
+      repo.events.set("e1", event({ teamIds: ["rohan", "neha"], createdById: "rohan", caption: "Hello #diwali", descriptionVisibleToClient: true }));
+      expect(await service.get(ROHAN, "e1")).toMatchObject({ canDelete: true, createdById: "rohan", caption: "Hello #diwali", descriptionVisibleToClient: true });
+      expect((await service.get(NEHA, "e1")).canDelete).toBe(false);
+      expect((await service.get(ADMIN, "e1")).canDelete).toBe(true);
+      await service.create(ROHAN, { ...newEvent, caption: "Cap", descriptionVisibleToClient: true });
+      expect(repo.created[0]).toMatchObject({ caption: "Cap", descriptionVisibleToClient: true });
+      await service.create(ROHAN, newEvent);
+      expect(repo.created[1]).toMatchObject({ caption: null, descriptionVisibleToClient: false });
+      const updated = await service.update(ROHAN, "e1", { caption: null, descriptionVisibleToClient: false, version: 1 });
+      expect(updated).toMatchObject({ caption: null, descriptionVisibleToClient: false });
     });
   });
 });

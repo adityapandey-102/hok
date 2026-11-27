@@ -74,6 +74,8 @@ function NewEventForClient({ clientId, isAdmin, date, part }: { clientId: string
       timeZone: values.timeZone,
       location: values.location,
       description: values.description,
+      descriptionVisibleToClient: values.descriptionVisibleToClient,
+      caption: values.caption,
       assignedTeam: values.assignedTeam,
     };
     if (part) {

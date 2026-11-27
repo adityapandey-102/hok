@@ -10,9 +10,10 @@ import { clients } from "../../clients/infrastructure/clients.schema";
 import { isOnTeam, teamIdsOf } from "../../clients/infrastructure/client-team.sql";
 import { stageTemplateStages, stageTemplates } from "../../stage-templates/infrastructure/stage-templates.schema";
 import { profiles } from "../../users/infrastructure/profile.schema";
+import { staffTasks } from "../../staff-tasks/infrastructure/staff-tasks.schema";
 import { eventStageHistory, eventStages, events } from "./events.schema";
 import { scanLowerBound } from "../../../domain";
-import { type EventDetailRecord, type EventEntity, type EventStage, type EventSummaryEntity } from "../domain/event.entity";
+import { type EventDetailRecord, type EventEntity, type EventStage, type EventSummaryRow } from "../domain/event.entity";
 // Round 3 (stage approvals): the move gate and the detail's approval rounds, Infrastructure-to-Infrastructure (ADR 0003).
 import { approvedStageIds, supersedeFrom } from "../../approvals/infrastructure/approval-gate";
 import { selectItemApprovals } from "../../approvals/infrastructure/approval-queries";
@@ -28,6 +29,7 @@ import {
 import type { ParentFacts, WorkKind } from "../../../domain";
 import type { EventClient, EventTemplate } from "../domain/event.rules";
 import type {
+  DeletedEventInfo,
   EventChanges,
   EventListFilters,
   EventPage,
@@ -58,6 +60,9 @@ const EVENT_SELECT = {
   timeZone: events.timeZone,
   location: events.location,
   description: events.description,
+  caption: events.caption,
+  descriptionVisibleToClient: events.descriptionVisibleToClient,
+  createdById: events.createdBy,
   assignedTeam: events.assignedTeam,
   templateId: events.templateId,
   templateName: events.templateName,
@@ -91,6 +96,8 @@ const SUMMARY_SELECT = {
   currentStageName: currentStage.name,
   currentStagePosition: currentStage.position,
   stageCount: events.stageCount,
+  descriptionVisibleToClient: events.descriptionVisibleToClient,
+  createdById: events.createdBy,
   version: events.version,
 };
 
@@ -165,7 +172,7 @@ export class DrizzleEventsRepository implements EventsRepositoryPort {
         .limit(page.limit)
         .offset(page.offset);
       return rows.map(
-        (r): EventSummaryEntity => ({
+        (r): EventSummaryRow => ({
           ...r,
           startsAt: r.startsAt.toISOString(),
           endsAt: r.endsAt.toISOString(),
@@ -309,6 +316,8 @@ export class DrizzleEventsRepository implements EventsRepositoryPort {
             timeZone: record.timeZone,
             location: record.location,
             description: record.description,
+            caption: record.caption,
+            descriptionVisibleToClient: record.descriptionVisibleToClient,
             assignedTeam: record.assignedTeam,
             templateId: record.templateId,
             templateName: record.templateName,
@@ -347,6 +356,24 @@ export class DrizzleEventsRepository implements EventsRepositoryPort {
             version: sql`${events.version} + 1`,
           })
           .where(eq(events.id, id));
+      }),
+    );
+  }
+
+  delete(id: string, guard: (current: EventEntity, partCount: number) => void) {
+    return guarded("delete the event", () =>
+      db.transaction(async (tx): Promise<DeletedEventInfo> => {
+        const current = await selectEvent(tx, id, true);
+        if (!current) throw new NotFoundError("Event not found", ERROR_CODES.EVENT_NOT_FOUND);
+        // Parts of ANY state (both kinds), counted after the lock: creating a part reads this row FOR SHARE, so it can't slip in.
+        const [childEvents, childTasks] = await Promise.all([
+          tx.select({ n: sql<number>`count(*)::int` }).from(events).where(eq(events.parentEventId, id)),
+          tx.select({ n: sql<number>`count(*)::int` }).from(staffTasks).where(eq(staffTasks.parentEventId, id)),
+        ]);
+        guard(current, (childEvents[0]?.n ?? 0) + (childTasks[0]?.n ?? 0));
+        // Cascades: event_stages, event_stage_history, stage_approvals. Set null: assets, client_comments, client_todos, staff_tasks.event_id.
+        await tx.delete(events).where(eq(events.id, id));
+        return { title: current.title, clientId: current.clientId, parentRef: current.parentRef };
       }),
     );
   }

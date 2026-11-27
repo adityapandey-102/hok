@@ -1,3 +1,5 @@
+import { Icon, type IconName } from "./Icon";
+
 export type PillTone = "purple" | "pink" | "green" | "amber" | "blue" | "gray" | "red" | "dark-red" | "gold";
 
 const TONE_CLASSES: Record<PillTone, string> = {
@@ -12,11 +14,12 @@ const TONE_CLASSES: Record<PillTone, string> = {
   gold: "bg-gold-bg text-primary",
 };
 
-export function StatusPill({ label, tone = "purple" }: { label: string; tone?: PillTone }) {
+export function StatusPill({ label, tone = "purple", icon }: { label: string; tone?: PillTone; icon?: IconName }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${TONE_CLASSES[tone]}`}
+      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap ${TONE_CLASSES[tone]}`}
     >
+      {icon && <Icon name={icon} size={12} strokeWidth={2.5} />}
       {label}
     </span>
   );

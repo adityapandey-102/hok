@@ -241,9 +241,19 @@ export function CalendarView({
           </span>
         ))}
         {sawClients && (
-          <span className="inline-flex items-center gap-1.5">
-            <span className="text-text-muted line-through">Cancelled</span>
-          </span>
+          <>
+            <span className="inline-flex items-center gap-1">
+              <Icon name="check" size={12} strokeWidth={2.5} className="text-success" />
+              Completed
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="text-text-muted line-through">Cancelled</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-block h-3 w-4 rounded-sm border border-dashed border-text-muted bg-accent-bg" />
+              Postponed
+            </span>
+          </>
         )}
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-2.5 w-2.5 rounded-full bg-primary" />

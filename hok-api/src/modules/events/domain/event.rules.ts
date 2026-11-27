@@ -1,6 +1,6 @@
-import { BadRequestError, ConflictError, NotFoundError } from "../../../common/errors/app-error";
+import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../../common/errors/app-error";
 import { ERROR_CODES } from "../../../common/errors/error-codes";
-import { rangeProblem, spanProblem, type ApproverToken } from "../../../domain";
+import { rangeProblem, spanProblem, type ApproverToken, type Role } from "../../../domain";
 import type { EventStage, EventState } from "./event.entity";
 
 /**
@@ -38,6 +38,27 @@ export function assertEventVisible<T extends { teamIds: readonly string[] }>(sco
     throw new NotFoundError("Event not found", ERROR_CODES.EVENT_NOT_FOUND);
   }
   return event;
+}
+
+/**
+ * Round 6: a permanent delete is the Admin's or the event's creator's. (Visibility comes first: a manager who can't
+ * see the event gets the 404 from `assertEventVisible`, before this 403.)
+ */
+export function canDeleteEvent(caller: { userId: string; role: Role }, createdById: string | null): boolean {
+  return caller.role === "admin" || (createdById !== null && createdById === caller.userId);
+}
+
+export function assertCanDeleteEvent(caller: { userId: string; role: Role }, createdById: string | null): void {
+  if (!canDeleteEvent(caller, createdById)) {
+    throw new ForbiddenError("Only the Admin or the person who created this event can delete it", ERROR_CODES.EVENT_FORBIDDEN);
+  }
+}
+
+/** An event that still has parts (child events or tasks, finished or not) can't be deleted: it would orphan their depth and place. */
+export function assertNoParts(partCount: number): void {
+  if (partCount > 0) {
+    throw new ConflictError("This event has parts. Delete or finish them first, then delete the event.", ERROR_CODES.EVENT_HAS_PARTS);
+  }
 }
 
 /** The client for a new event: must be visible (else 404 CLIENT_NOT_FOUND) and not archived (409 CLIENT_ARCHIVED). */

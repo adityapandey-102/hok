@@ -38,6 +38,10 @@ export const createEventDtoSchema = z.object({
   timeZone: timeZone.optional(),
   location: optionalText(500),
   description: optionalText(5000),
+  /** Round 6: "Caption / content", always shown to the client in the portal. */
+  caption: optionalText(5000),
+  /** Round 6: show the description to the client in the portal (default: internal). */
+  descriptionVisibleToClient: z.boolean().optional(),
   assignedTeam: team.optional(),
   /** Round 4: make this event a part (child) of a stage of another event or task. Its client must be the parent's. */
   parent: z
@@ -63,6 +67,8 @@ export const updateEventDtoSchema = z.object({
   timeZone: timeZone.optional(),
   location: optionalText(500),
   description: optionalText(5000),
+  caption: optionalText(5000),
+  descriptionVisibleToClient: z.boolean().optional(),
   assignedTeam: team.optional(),
   state: z.enum(EVENT_STATES).optional(),
   version,

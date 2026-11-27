@@ -21,8 +21,11 @@ import {
   type WorkTreeNotifier,
 } from "../../../domain";
 import {
+  assertCanDeleteEvent,
   assertClientUsable,
   assertClientWritable,
+  assertNoParts,
+  canDeleteEvent,
   assertEventTimes,
   assertEventVersion,
   assertEventVisible,
@@ -48,7 +51,19 @@ export interface EventListResult {
   offset: number;
 }
 
-const EDITABLE_KEYS = ["title", "type", "startsAt", "endsAt", "timeZone", "location", "description", "assignedTeam", "state"] as const;
+const EDITABLE_KEYS = [
+  "title",
+  "type",
+  "startsAt",
+  "endsAt",
+  "timeZone",
+  "location",
+  "description",
+  "caption",
+  "descriptionVisibleToClient",
+  "assignedTeam",
+  "state",
+] as const;
 
 /**
  * Client events (REQUIREMENTS §5.3). The route checks events:read/write; this
@@ -82,7 +97,8 @@ export class EventsService {
       search: query.search,
     };
     const page = { limit: query.limit, offset: query.offset };
-    const [events, total] = await Promise.all([this.repo.findMany(filters, page), this.repo.countMany(filters)]);
+    const [rows, total] = await Promise.all([this.repo.findMany(filters, page), this.repo.countMany(filters)]);
+    const events = rows.map((r): EventSummaryEntity => ({ ...r, canDelete: canDeleteEvent(caller, r.createdById) }));
     return { events, total, limit: page.limit, offset: page.offset };
   }
 
@@ -103,6 +119,7 @@ export class EventsService {
     const blocker = current ? nextBlockedBy(record.stages, approvedStageIds(approvalRecords), current.position) : null;
     return {
       ...rest,
+      canDelete: canDeleteEvent(caller, record.createdById),
       approvals: approvalRecords.map((r) => toApproval(r, caller, ctx)),
       nextBlockedBy: blocker ? { stageId: blocker.stageId, stageName: blocker.stageName, reason: blocker.reason, openChildren: blocker.openChildren } : null,
       parent: visibleParent(caller, parentRecord),
@@ -135,6 +152,8 @@ export class EventsService {
         timeZone: dto.timeZone ?? client.timeZone,
         location: dto.location ?? null,
         description: dto.description ?? null,
+        caption: dto.caption ?? null,
+        descriptionVisibleToClient: dto.descriptionVisibleToClient ?? false,
         assignedTeam: team,
         templateId: template.id,
         templateName: template.name,
@@ -192,6 +211,29 @@ export class EventsService {
       await this.workTree.stageMayBeClear(seen.parentRef, caller.userId);
     }
     return this.detailOrThrow(caller, id);
+  }
+
+  /**
+   * Round 6: permanent delete (the user's choice: no restore). The Admin, or the creator while they can still see the event
+   * (an unseen event is the usual 404 first). Refused for an archived client (409) and while the event has parts (409).
+   * Stages, history and approvals go with it; shared files, comments, to-dos and tasks stay, unlinked. The audit entry stays.
+   */
+  async delete(caller: EventsCaller, id: string): Promise<void> {
+    const scope = this.scopeOf(caller);
+    const deleted = await this.repo.delete(id, (current, partCount) => {
+      assertEventVisible(scope, current);
+      assertCanDeleteEvent(caller, current.createdById);
+      assertClientWritable(current.clientStatus);
+      assertNoParts(partCount);
+    });
+    await this.audit.record({
+      action: AUDIT_ACTIONS.EVENT_DELETED,
+      entityType: AUDIT_ENTITIES.EVENT,
+      entityId: id,
+      metadata: { title: deleted.title, clientId: deleted.clientId },
+    });
+    // It may have been the last unfinished part of its parent's stage: the parent's people hear that the stage is clear.
+    if (deleted.parentRef) await this.workTree.stageMayBeClear(deleted.parentRef, caller.userId);
   }
 
   /** FR-EVT-06: the move and its history entry are one transaction; the history row is the record (not audit_log). */

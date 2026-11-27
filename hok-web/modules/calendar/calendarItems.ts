@@ -1,4 +1,4 @@
-import type { EventState, EventSummary, EventType, StaffTaskPriority, StaffTaskStatus, TodoUrgency } from "../../lib/domain";
+import { eventLook, type EventLook, type EventState, type EventSummary, type EventType, type StaffTaskPriority, type StaffTaskStatus, type TodoUrgency } from "../../lib/domain";
 
 /** The four kinds of thing a calendar shows (round 1: tasks and to-dos join client events and personal entries). */
 export type CalendarKind = "event" | "personal" | "task" | "todo";
@@ -35,6 +35,8 @@ export interface CalendarItem {
   /** To-dos only. */
   urgency: TodoUrgency | null;
   done: boolean;
+  /** Events: how its status looks (round 6); everything else is "active". */
+  look: EventLook;
 }
 
 export function fromEvent(e: EventSummary): CalendarItem {
@@ -58,6 +60,7 @@ export function fromEvent(e: EventSummary): CalendarItem {
     assigneeName: null,
     urgency: null,
     done: false,
+    look: eventLook(e),
   };
 }
 
@@ -143,6 +146,7 @@ export function fromFeedItem(f: FeedItem): CalendarItem {
     assigneeName: f.kind === "task" ? (f.assigneeName ?? null) : null,
     urgency: f.kind === "todo" ? (f.urgency ?? null) : null,
     done: f.kind === "todo" ? !!f.done : false,
+    look: f.kind === "event" || f.kind === "personal" ? eventLook({ state: f.state ?? "active", currentStagePosition: f.currentStagePosition, stageCount: f.stageCount }) : "active",
   };
 }
 

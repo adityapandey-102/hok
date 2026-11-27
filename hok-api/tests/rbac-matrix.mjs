@@ -316,6 +316,30 @@ async function main() {
     (await req(`/events/${ev?.id}/stage`, { method: "POST", body: JSON.stringify({ stageId: ev?.stages?.[2]?.id, version: 3 }) }, admin.token)).status,
     200,
   );
+  // Round 6: DELETE /events/:id -- the Admin, or the creator while on the team (204); another team manager 403; not on the team 404; task-only 403.
+  const evClientView = await req(`/clients/${evClient?.id}`, {}, admin.token);
+  check("PUT /clients/:id/team (SMM leads, + MM) as admin -> 200", (await req(`/clients/${evClient?.id}/team`, { method: "PUT", body: JSON.stringify({ leadId: smm.id, memberIds: [mm.id], version: evClientView.body?.client?.version }) }, admin.token)).status, 200);
+  const throwaway = async (token) => (await req("/events", { method: "POST", body: evBody }, token)).body?.event;
+  const evSmm = await throwaway(smm.token);
+  const delExpect = { admin: 204, social_media_manager: 204, marketing_manager: 403, project_manager: 404, marketing_agent: 403, developer: 403, editor: 403, content_writer: 403 };
+  // Everyone but the Admin and the creator first (they can't remove it), then the creator.
+  for (const [role, token] of everyone.filter(([r]) => r !== "admin" && r !== "social_media_manager")) {
+    check(`DELETE /events/:id (SMM's) as ${role} -> ${delExpect[role]}`, (await req(`/events/${evSmm?.id}`, { method: "DELETE" }, token)).status, delExpect[role]);
+  }
+  check("GET /events/:id (SMM's, after refused deletes) as SMM -> 200", (await req(`/events/${evSmm?.id}`, {}, smm.token)).status, 200);
+  const part = (await req("/events", { method: "POST", body: JSON.stringify({ clientId: evClient?.id, templateId: tplId, title: `RBAC part ${stamp}`, type: "shoot", startsAt: "2026-12-01T10:00:00+05:30", endsAt: "2026-12-01T12:00:00+05:30", parent: { kind: "event", id: evSmm?.id, stageId: evSmm?.stages?.[0]?.id } }) }, smm.token)).body?.event;
+  check("DELETE /events/:id with parts as SMM (creator) -> 409", (await req(`/events/${evSmm?.id}`, { method: "DELETE" }, smm.token)).status, 409);
+  check("DELETE /events/:id (the part) as SMM (creator) -> 204", (await req(`/events/${part?.id}`, { method: "DELETE" }, smm.token)).status, 204);
+  check("DELETE /events/:id (own) as SMM (creator) -> 204", (await req(`/events/${evSmm?.id}`, { method: "DELETE" }, smm.token)).status, 204);
+  check("DELETE /events/:id (gone) as SMM -> 404", (await req(`/events/${evSmm?.id}`, { method: "DELETE" }, smm.token)).status, 404);
+  const evAdmin = await throwaway(admin.token);
+  check("DELETE /events/:id (the Admin's own) as admin -> 204", (await req(`/events/${evAdmin?.id}`, { method: "DELETE" }, admin.token)).status, 204);
+  const evSmm2 = await throwaway(smm.token);
+  check("DELETE /events/:id (SMM's) as admin -> 204", (await req(`/events/${evSmm2?.id}`, { method: "DELETE" }, admin.token)).status, 204);
+  check("DELETE /events/:id (unknown id) as admin -> 404", (await req("/events/00000000-0000-4000-8000-000000000000", { method: "DELETE" }, admin.token)).status, 404);
+  // Take the MM off the team again: later sections rely on the MM NOT seeing the SMM's client.
+  const evClientAfter = await req(`/clients/${evClient?.id}`, {}, admin.token);
+  check("PUT /clients/:id/team (back to the SMM alone) as admin -> 200", (await req(`/clients/${evClient?.id}/team`, { method: "PUT", body: JSON.stringify({ leadId: smm.id, memberIds: [], version: evClientAfter.body?.client?.version }) }, admin.token)).status, 200);
   // Leave the fixtures inert: archive the client (its events become read-only), deactivate the template.
   if (evClient) await req(`/clients/${evClient.id}/archive`, { method: "POST", body: "{}" }, admin.token);
   if (tplId) await req(`/stage-templates/${tplId}`, { method: "PATCH", body: JSON.stringify({ active: false, version: 1 }) }, admin.token);

@@ -33,9 +33,11 @@ import dynamic from "next/dynamic";
 const CalendarView = dynamic(() => import("../../calendar/components/CalendarView").then((m) => m.CalendarView));
 import { AssetsPanel } from "../../assets/components/AssetsPanel";
 import { ClientTodosPanel } from "../../client-todos/components/ClientTodosPanel";
-import { PortalTab } from "../../portal/components/PortalTab";
+// Round 6: also loaded on demand (the Events tab grew by a kilobyte; the page sat at 299 of 300 KB).
+const PortalTab = dynamic(() => import("../../portal/components/PortalTab").then((m) => m.PortalTab));
 import { STATUS_TONES } from "./ClientsListClient";
 import { ClientAvatar } from "./ClientAvatar";
+import type { WorkspaceTabId } from "../workspaceTabs";
 import { useInBrowser } from "../../../lib/hooks/useInBrowser";
 
 /** A tab's text is its id (capitalised by CSS) unless it has a `label` (shown as written). */
@@ -47,12 +49,7 @@ const TABS = [
   { id: "assets", icon: "image", label: "Assets" },
   { id: "portal", icon: "share", label: "Portal" },
 ] as const satisfies readonly SegmentOption<string>[];
-type TabId = (typeof TABS)[number]["id"];
-
-/** True for a tab id this page has (the `?tab=` link parameter). */
-export function isWorkspaceTab(value: string): value is TabId {
-  return TABS.some((t) => t.id === value);
-}
+type TabId = WorkspaceTabId;
 
 /**
  * The client workspace (FR-CLI-06): Overview, Events, Calendar, To-dos

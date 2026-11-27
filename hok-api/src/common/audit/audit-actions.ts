@@ -47,6 +47,8 @@ export const AUDIT_ACTIONS = {
   EVENT_CREATED: "event.created",
   /** Details, schedule or state changed; metadata lists the fields (never their values). */
   EVENT_UPDATED: "event.updated",
+  /** Permanent delete (round 6); metadata: the title and the client. */
+  EVENT_DELETED: "event.deleted",
 
   // Personal events (M5): owner-only calendar entries. Field names only, never values.
   PERSONAL_EVENT_CREATED: "personal_event.created",

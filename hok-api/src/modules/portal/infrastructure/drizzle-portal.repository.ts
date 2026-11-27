@@ -242,12 +242,19 @@ export class DrizzlePortalReadRepository implements PortalReadRepositoryPort {
 
   event(clientId: string, eventId: string) {
     return guarded("load the event", async (): Promise<PortalEventDetail | null> => {
-      const [row] = await db
-        .select(PORTAL_EVENT_SELECT)
+      const [found] = await db
+        .select({
+          ...PORTAL_EVENT_SELECT,
+          // Round 6: the caption is always the client's; the description only while staff switched it on -- the hidden text
+          // is never selected, so it can't reach the presenter by accident.
+          caption: sql<string | null>`nullif(${events.caption}, '')`,
+          description: sql<string | null>`case when ${events.descriptionVisibleToClient} then nullif(${events.description}, '') end`,
+        })
         .from(events)
         .where(and(eq(events.id, eventId), eq(events.clientId, clientId)))
         .limit(1);
-      if (!row) return null;
+      if (!found) return null;
+      const { caption, description, ...row } = found;
       const toStage = eventStages;
       const [[event], updates, sharedAssets, pendingApproval, approvalHistory] = await Promise.all([
         withExtras(db, clientId, [row]),
@@ -274,6 +281,8 @@ export class DrizzlePortalReadRepository implements PortalReadRepositoryPort {
       ]);
       return {
         ...event!,
+        caption,
+        description,
         updates: updates.map((u) => ({ ...u, createdAt: u.createdAt.toISOString() })),
         assets: sharedAssets.map((a) => ({ ...a, createdAt: a.createdAt.toISOString() })),
         pendingApproval,

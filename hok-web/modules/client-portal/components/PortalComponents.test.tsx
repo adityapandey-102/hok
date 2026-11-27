@@ -51,6 +51,34 @@ const event = (over: Partial<PortalEventDetail> = {}): PortalEventDetail => ({
 const view = (e: PortalEventDetail, extra: Partial<Parameters<typeof PortalEventView>[0]> = {}) =>
   renderToStaticMarkup(<PortalEventView event={e} token="t" zone="Asia/Kolkata" onDecided={noop} onStale={noop} onClose={noop} {...extra} />);
 
+describe("PortalEventView caption and description (round 6)", () => {
+  it("shows the caption (copyable, after 'Your action') and the description when given", () => {
+    const html = view(event({ caption: "Fresh chai\nhttps://example.com/x", description: "What we will shoot" }));
+    const at = (s: string) => html.indexOf(s);
+    expect(html).toContain("Copy");
+    expect(html).toContain("whitespace-pre-wrap");
+    expect(html).toContain('href="https://example.com/x"');
+    expect(html).toContain("About this event");
+    expect(html).toContain("What we will shoot");
+    expect(at("Your action")).toBeLessThan(at('aria-label="Caption"'));
+    expect(at('aria-label="Caption"')).toBeLessThan(at('aria-label="About this event"'));
+    expect(at('aria-label="About this event"')).toBeLessThan(at('aria-label="Shared with you"'));
+  });
+  it("draws neither section when both are absent or empty", () => {
+    const html = view(event({ caption: "  ", description: null }));
+    expect(html).not.toContain('aria-label="Caption"');
+    expect(html).not.toContain("About this event");
+    expect(view(event())).not.toContain('aria-label="Caption"');
+  });
+  it("shows a green Completed pill (not struck) on the last step and a red Cancelled one when cancelled", () => {
+    const done = view(event({ currentStagePosition: 4, stageCount: 4 }));
+    expect(done).toContain("Completed");
+    expect(done).toContain("bg-success-bg");
+    expect(view(event({ state: "cancelled" }))).toContain("Cancelled");
+    expect(view(event())).not.toContain("Completed");
+  });
+});
+
 describe("PortalEventView order", () => {
   it("reads: your action, shared with you, progress, updates, approval history", () => {
     const html = view(event({ approvalHistory: [{ stageName: "Brief", status: "approved", decidedVia: "portal", decidedAt: "2026-11-10T10:00:00Z", decisionComment: null }] }));

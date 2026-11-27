@@ -7,6 +7,8 @@ import { Button } from "../../../components/ui/Button";
 import { Icon } from "../../../components/ui/Icon";
 import { LinkifiedText } from "../../../components/ui/LinkifiedText";
 import { StatusPill } from "../../../components/ui/StatusPill";
+import { EventLookPill } from "../../../components/ui/EventLookPill";
+import { eventLook } from "../../../lib/domain/utils/eventLook";
 import { publicPortalApi, type PortalEventDetail } from "../api/publicPortalApi";
 import { approvalHistoryLabel, eventTypeLabel, formatEventWhen, formatLongDate, formatShortDate, stageSummary } from "../portalFormat";
 import { portalAssetIcon, portalAssetLabel } from "../portalAssets";
@@ -101,9 +103,37 @@ function EventBody({ token, zone, eventId, focus, lastVisit, onClose, onChanged 
   );
 }
 
+/** Copies the caption to the clipboard; the label says "Copied" for 2 seconds. */
+export function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      /* Clipboard blocked (an old browser or no permission): the text stays selectable on the page. */
+    }
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-accent-bg px-3.5 text-[13px] font-semibold text-text-primary transition-colors hover:bg-accent-light focus-visible:ring-4 focus-visible:ring-ring/25 focus-visible:outline-none"
+    >
+      <Icon name={copied ? "check" : "copy"} size={14} />
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
+}
+
 /**
  * The event as the client reads it, top to bottom: title and when; "Your action" (the approval, when
- * one waits); "Shared with you" grouped by step (the step awaiting approval first, then the current
+ * one waits); "Caption" (copyable) and "About this event" (when the staff chose to show it); "Shared with you" grouped by step (the step awaiting approval first, then the current
  * step); "Progress"; "Updates"; "Approval history" (folded away when it has more than 3 entries).
  */
 export function PortalEventView({
@@ -130,6 +160,8 @@ export function PortalEventView({
 }) {
   const pending = event.pendingApproval ?? null;
   const history = event.approvalHistory ?? [];
+  const caption = event.caption?.trim() ? event.caption : null;
+  const description = event.description?.trim() ? event.description : null;
   const groups = useMemo(() => groupFilesByStep(event.assets, event.stages, event.approvalStagePosition, event.currentStagePosition), [event]);
   const target = focusTargetId(focus, pending !== null || thanks !== null, groups);
 
@@ -170,7 +202,7 @@ export function PortalEventView({
           )}
           <div className="mt-2 flex flex-wrap gap-1.5">
             <StatusPill label={eventTypeLabel(event.type)} tone="gray" />
-            {event.state !== "active" && <StatusPill label={event.state === "cancelled" ? "Cancelled" : "Postponed"} tone="red" />}
+            <EventLookPill look={eventLook(event)} />
             <StatusPill label={stageSummary(event)} tone="pink" />
             {event.assets.length > 0 && <PortalFilesTag count={event.assets.length} ripple={shouldRipple(event.latestFileAt, lastVisit ?? null)} onClick={goToFiles} />}
             <button type="button" onClick={goToComment} className="inline-flex items-center gap-1 rounded-full bg-primary-bg px-2.5 py-0.5 text-xs font-medium text-primary transition-opacity hover:opacity-80 focus-visible:ring-4 focus-visible:ring-ring/25 focus-visible:outline-none">
@@ -196,6 +228,27 @@ export function PortalEventView({
             )
           )}
         </div>
+      )}
+
+      {caption && (
+        <section id="pe-caption" aria-label="Caption" className="mt-7 scroll-mt-16">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h3 className="font-serif text-[17px] text-text-primary">Caption</h3>
+            <CopyButton text={caption} />
+          </div>
+          <div data-testid="portal-caption" className="rounded-app-lg bg-accent-bg p-4 text-[15px] leading-relaxed break-words whitespace-pre-wrap text-text-primary">
+            <LinkifiedText text={caption} />
+          </div>
+        </section>
+      )}
+
+      {description && (
+        <section id="pe-about" aria-label="About this event" className="mt-7 scroll-mt-16">
+          <h3 className="mb-2 font-serif text-[17px] text-text-primary">About this event</h3>
+          <p data-testid="portal-description" className="text-[15px] leading-relaxed break-words whitespace-pre-wrap text-text-secondary">
+            <LinkifiedText text={description} />
+          </p>
+        </section>
       )}
 
       {groups.length > 0 && (

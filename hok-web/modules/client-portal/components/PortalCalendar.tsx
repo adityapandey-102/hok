@@ -6,6 +6,7 @@ import { Panel } from "../../../components/ui/Panel";
 import { Icon } from "../../../components/ui/Icon";
 import { Loader } from "../../../components/ui/Loader";
 import { Button } from "../../../components/ui/Button";
+import { eventLook } from "../../../lib/domain/utils/eventLook";
 import { dayRange, formatMonthTitle, formatTimeInZone, isSameMonth, itemsStartingOnDay, monthGrid, shiftMonth, todayKey, visibleRange } from "../../../lib/domain/utils/calendar";
 import { publicPortalApi, type PortalEvent } from "../api/publicPortalApi";
 
@@ -124,15 +125,18 @@ export function PortalCalendar({ token, zone, onOpen }: { token: string; zone: s
 }
 
 function EventChip({ event, zone, onOpen, compact = false }: { event: PortalEvent; zone: string; onOpen: (id: string) => void; compact?: boolean }) {
-  const struck = event.state !== "active" ? "line-through opacity-60" : "";
+  const look = eventLook(event);
+  const extra = look === "cancelled" ? "line-through opacity-60" : look === "completed" ? "opacity-80" : look === "postponed" ? "border border-dashed border-text-muted" : "";
   return (
     <button
       type="button"
       onClick={() => onOpen(event.id)}
-      title={event.title}
-      className={`mt-1 block w-full truncate rounded-app-sm bg-primary-bg px-1.5 py-0.5 text-left text-text-primary transition-colors hover:bg-gold-soft ${compact ? "text-[11px]" : "text-sm"} ${struck}`}
+      title={look === "active" ? event.title : `${event.title} (${look})`}
+      className={`mt-1 block w-full truncate rounded-app-sm bg-primary-bg px-1.5 py-0.5 text-left text-text-primary transition-colors hover:bg-gold-soft ${compact ? "text-[11px]" : "text-sm"} ${extra}`}
     >
-      {formatTimeInZone(event.startsAt, zone)} {event.title}
+      {formatTimeInZone(event.startsAt, zone)}{" "}
+      {look === "completed" && <Icon name="check" size={11} strokeWidth={2.5} className="mr-0.5 -mt-px align-middle text-success" />}
+      {event.title}
     </button>
   );
 }

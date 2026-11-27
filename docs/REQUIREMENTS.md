@@ -143,6 +143,9 @@ An **event** is a client-related activity such as a social media shoot, campaign
 | FR-EVT-07 | Events can be edited, rescheduled, or cancelled. |
 | FR-EVT-08 | Assets (§5.5) and client tasks (§5.4) can be linked to an event. |
 | FR-EVT-09 | Events appear automatically on the client's calendar, the owner's personal calendar, the Admin calendar and the client portal. |
+| FR-EVT-10 | *(Round 6, 2026-11-27)* An event can be **deleted permanently** by the Admin or the event's creator (confirm first). Its stages, history and approvals are erased; shared files, client comments, to-dos and tasks are kept but unlinked. Refused while it has parts or its client is archived. |
+| FR-EVT-11 | *(Round 6)* Events have a **Caption / content** field (≤ 5000), always shown to the client in the portal; the **description** has a "Show to the client" switch (off by default). |
+| FR-EVT-12 | *(Round 6)* **Completed**, **cancelled** and **postponed** events look different everywhere (calendar, lists, dashboard, portal): completed = green "Completed" with a tick, no strike-through; cancelled = struck through, red "Cancelled"; postponed = amber "Postponed". |
 | FR-EVT-10 | *(Phase 2)* Event reminder: notify the owner **2 hours before** the event starts (one reminder; user decision 2026-10-17). |
 
 ### 5.4 Client-Specific Tasks (CTSK) — Phase 2

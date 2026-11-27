@@ -21,6 +21,14 @@ describe("fromFeedItem", () => {
     expect(item).toMatchObject({ kind: "task", stageName: "Rough cut", taskStageNumber: 2, taskStageCount: 5 });
     expect(fromFeedItem({ ...base, kind: "todo", currentStageName: "x" } as FeedItem)).toMatchObject({ stageName: null, taskStageNumber: null });
   });
+  it("gives an event its look: completed on the last stage, cancelled, postponed", () => {
+    const ev = { ...base, kind: "event", eventType: "shoot", currentStageName: "Done", currentStagePosition: 3, stageCount: 3 };
+    expect(fromFeedItem({ ...ev, state: "active" } as FeedItem).look).toBe("completed");
+    expect(fromFeedItem({ ...ev, state: "cancelled" } as FeedItem).look).toBe("cancelled");
+    expect(fromFeedItem({ ...ev, state: "postponed" } as FeedItem).look).toBe("postponed");
+    expect(fromFeedItem({ ...ev, state: "active", currentStagePosition: 1 } as FeedItem).look).toBe("active");
+    expect(fromFeedItem({ ...base, kind: "todo", done: true } as FeedItem).look).toBe("active");
+  });
   it("maps a to-do to the to-dos page, with urgency and done", () => {
     const item = fromFeedItem({ ...base, kind: "todo", urgency: "urgent", done: true } as FeedItem);
     expect(item).toMatchObject({ kind: "todo", href: "/app/todos", type: "todo", urgency: "urgent", done: true, taskStatus: null, clientName: null });

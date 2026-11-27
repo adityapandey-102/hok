@@ -1,7 +1,8 @@
 import { notFound, redirect } from "next/navigation";
 import { hasCapability } from "../../../../../lib/domain";
 import { apiFetchServer, ApiError } from "../../../../../lib/api/server";
-import { ClientWorkspaceClient, isWorkspaceTab } from "../../../../../modules/clients/components/ClientWorkspaceClient";
+import { ClientWorkspaceClient } from "../../../../../modules/clients/components/ClientWorkspaceClient";
+import { isWorkspaceTab } from "../../../../../modules/clients/workspaceTabs";
 
 /** A client's workspace. `?tab=events|calendar|todos|assets|portal` opens that tab (links from search and the dashboard). */
 export default async function ClientWorkspacePage({

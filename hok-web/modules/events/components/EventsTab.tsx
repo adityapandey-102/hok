@@ -7,6 +7,8 @@ import {
   EVENT_STATES,
   EVENT_STATE_LABELS,
   EVENT_TYPE_LABELS,
+  eventLook,
+  eventTitleClass,
   type EventState,
   type EventSummary,
 } from "../../../lib/domain";
@@ -17,13 +19,13 @@ import { Select } from "../../../components/ui/Select";
 import { Input } from "../../../components/ui/Field";
 import { SEARCH_DEBOUNCE_MS, useDebouncedValue } from "../../../lib/hooks/useDebouncedValue";
 import { Pager } from "../../../components/ui/Pager";
-import { StatusPill, type PillTone } from "../../../components/ui/StatusPill";
+import { StatusPill } from "../../../components/ui/StatusPill";
+import { EventLookPill } from "../../../components/ui/EventLookPill";
 import { StageProgressBar } from "./StageProgressBar";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { Panel } from "../../../components/ui/Panel";
 
 const PAGE_SIZE = 20;
-export const EVENT_STATE_TONES: Record<EventState, PillTone> = { active: "gray", cancelled: "red", postponed: "amber" };
 
 /** The Events tab of the client workspace: this client events, newest first, with upcoming/past marked. */
 export function EventsTab({
@@ -150,6 +152,7 @@ export function EventsTab({
           {events.map((ev) => {
             const t = describeEventTime(ev.startsAt, viewerTimeZone, ev.timeZone);
             const past = new Date(ev.endsAt).getTime() < now;
+            const look = eventLook(ev);
             return (
               <li key={ev.id}>
                 <Link
@@ -158,8 +161,8 @@ export function EventsTab({
                 >
                   <div className="min-w-0 flex-1 basis-56">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-semibold break-words text-text-primary">{ev.title}</span>
-                      <StatusPill label={EVENT_STATE_LABELS[ev.state]} tone={EVENT_STATE_TONES[ev.state]} />
+                      <span className={`font-semibold break-words text-text-primary ${eventTitleClass(look)}`}>{ev.title}</span>
+                      <EventLookPill look={look} activeLabel={EVENT_STATE_LABELS.active} />
                       <StatusPill label={past ? "Past" : "Upcoming"} tone={past ? "gray" : "blue"} />
                     </div>
                     <p className="mt-0.5 text-xs text-text-muted">

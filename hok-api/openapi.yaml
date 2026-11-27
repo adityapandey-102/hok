@@ -938,7 +938,9 @@ paths:
                 endsAt: { type: string, format: date-time }
                 timeZone: { $ref: "#/components/schemas/TimeZone" }
                 location: { type: string, maxLength: 500, nullable: true, description: A place or an online link. }
-                description: { type: string, maxLength: 5000, nullable: true }
+                description: { type: string, maxLength: 5000, nullable: true, description: Internal unless `descriptionVisibleToClient` is true. }
+                caption: { type: string, maxLength: 5000, nullable: true, description: "Round 6: 'Caption / content'. The client always sees it in the portal." }
+                descriptionVisibleToClient: { type: boolean, default: false, description: "Round 6: show the description to the client in the portal (internal by default)." }
                 assignedTeam: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: Informational. }
       responses:
         "201": { description: Created., content: { application/json: { schema: { $ref: "#/components/schemas/EventEnvelope" } } } }
@@ -984,6 +986,8 @@ paths:
                 timeZone: { $ref: "#/components/schemas/TimeZone" }
                 location: { type: string, maxLength: 500, nullable: true }
                 description: { type: string, maxLength: 5000, nullable: true }
+                caption: { type: string, maxLength: 5000, nullable: true, description: "Round 6: the client always sees it in the portal. \"\" or null clears it." }
+                descriptionVisibleToClient: { type: boolean, description: "Round 6: show the description to the client in the portal." }
                 assignedTeam: { type: array, maxItems: 20, items: { type: string, format: uuid } }
                 state: { $ref: "#/components/schemas/EventState" }
                 version: { type: integer, minimum: 1 }
@@ -994,6 +998,25 @@ paths:
         "403": { $ref: "#/components/responses/Forbidden" }
         "404": { $ref: "#/components/responses/EventNotFound" }
         "409": { $ref: "#/components/responses/EventConflict" }
+    delete:
+      tags: [Events]
+      summary: Delete an event permanently (the Admin or the event's creator)
+      description: |
+        Round 6. `events:write`. The **Admin**, or the event's **creator while they can still see it** (an event of a
+        client whose team they have left is `404 EVENT_NOT_FOUND`, like any read); anyone else who can see it gets
+        `403 EVENT_FORBIDDEN`. **Permanent: no restore.** One transaction: the event's stages, stage history and
+        approvals go with it; shared files (assets), client comments, to-dos and staff tasks are kept with their
+        `eventId` set to null. Refused with `409 CLIENT_ARCHIVED` (the client is archived: events are read-only) and
+        `409 EVENT_HAS_PARTS` (it still has child events or tasks, finished or not: delete or finish them first). When
+        the event is itself a part, its parent's open-parts count drops and the "parts finished" notification fires if
+        it was the last open one. Writes an `event.deleted` audit entry (title and client id).
+      security: [{ bearerAuth: [] }]
+      responses:
+        "204": { description: Deleted. }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { description: "`EVENT_FORBIDDEN` (not the Admin or the creator), or `FORBIDDEN` for a task-only role.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+        "404": { $ref: "#/components/responses/EventNotFound" }
+        "409": { description: "`CLIENT_ARCHIVED` or `EVENT_HAS_PARTS`.", content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
   /api/v1/events/{id}/stage:
     post:
       tags: [Events]
@@ -2879,7 +2902,7 @@ components:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
     EventConflict:
-      description: "`EVENT_MODIFIED` (stale version), `EVENT_STAGE_UNCHANGED`, `EVENT_NOT_ACTIVE`, `STAGE_APPROVAL_REQUIRED` (a forward move past an unapproved approval stage), `STAGE_CHILDREN_OPEN` (a forward move past a stage with unfinished parts) or `CLIENT_ARCHIVED` (the client is archived: its events are read-only)."
+      description: "`EVENT_MODIFIED` (stale version), `EVENT_STAGE_UNCHANGED`, `EVENT_NOT_ACTIVE`, `STAGE_APPROVAL_REQUIRED` (a forward move past an unapproved approval stage), `STAGE_CHILDREN_OPEN` (a forward move past a stage with unfinished parts), `EVENT_HAS_PARTS` (a delete while it still has parts) or `CLIENT_ARCHIVED` (the client is archived: its events are read-only)."
       content:
         application/json:
           schema: { $ref: "#/components/schemas/Error" }
@@ -3252,9 +3275,11 @@ components:
         lastUsedAt: { type: string, format: date-time, nullable: true }
     PortalEvent:
       type: object
-      description: Client-safe event. No description, team, template, staff names or version.
+      description: "Client-safe event. No team, template, staff names or version. The description only on the single-event read, and only when staff turned on 'Show the description to the client'."
       properties:
         id: { type: string, format: uuid }
+        caption: { type: string, nullable: true, description: "Only on the single-event read (round 6): the event's 'Caption / content', null when empty. Always shown." }
+        description: { type: string, nullable: true, description: "Only on the single-event read (round 6): null unless staff switched the description to visible. The hidden text is never selected." }
         title: { type: string }
         type: { type: string }
         startsAt: { type: string, format: date-time }
@@ -3722,7 +3747,7 @@ components:
         openChildren: { type: integer, minimum: 0, description: "On the event detail: unfinished parts hanging on this stage (all of them, seen or not). A stage with any blocks forward moves." }
     EventSummary:
       type: object
-      required: [id, clientId, clientName, ownerId, title, type, startsAt, endsAt, timeZone, location, state, templateName, currentStageId, currentStageName, currentStagePosition, stageCount, version]
+      required: [id, clientId, clientName, ownerId, title, type, startsAt, endsAt, timeZone, location, state, templateName, currentStageId, currentStageName, currentStagePosition, stageCount, descriptionVisibleToClient, createdById, canDelete, version]
       properties:
         id: { type: string, format: uuid }
         clientId: { type: string, format: uuid }
@@ -3740,15 +3765,19 @@ components:
         currentStageName: { type: string }
         currentStagePosition: { type: integer }
         stageCount: { type: integer }
+        descriptionVisibleToClient: { type: boolean, description: "Round 6: the description is shown to the client in the portal." }
+        createdById: { type: string, format: uuid, nullable: true, description: "Round 6: who created the event (null if that account is gone)." }
+        canDelete: { type: boolean, description: "Round 6: THIS caller may delete the event (the Admin, or its creator)." }
         version: { type: integer }
     EventDetail:
       allOf:
         - $ref: "#/components/schemas/EventSummary"
         - type: object
-          required: [clientStatus, description, assignedTeam, templateId, createdAt, updatedAt, stages, history, team, approvals, nextBlockedBy, parent, children, hiddenChildren]
+          required: [clientStatus, description, caption, assignedTeam, templateId, createdAt, updatedAt, stages, history, team, approvals, nextBlockedBy, parent, children, hiddenChildren]
           properties:
             clientStatus: { $ref: "#/components/schemas/ClientStatus" }
             description: { type: string, nullable: true }
+            caption: { type: string, nullable: true, description: "Round 6: 'Caption / content'. The client always sees it in the portal. Not on list rows (it can be 5000 characters)." }
             assignedTeam: { type: array, items: { type: string, format: uuid } }
             templateId: { type: string, format: uuid, nullable: true }
             createdAt: { type: string, format: date-time }

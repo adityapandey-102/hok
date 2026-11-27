@@ -18,6 +18,10 @@ export const events = pgTable("events", {
   timeZone: text("time_zone").notNull(),
   location: text("location"),
   description: text("description"),
+  /** Round 6 (20261127000001): "Caption / content", always shown to the client in the portal (<= 5000 chars). */
+  caption: text("caption"),
+  /** Round 6: the client sees the description in the portal only while this is true. */
+  descriptionVisibleToClient: boolean("description_visible_to_client").notNull().default(false),
   assignedTeam: uuid("assigned_team").array().notNull().default([]),
   templateId: uuid("template_id"),
   templateName: text("template_name").notNull(),

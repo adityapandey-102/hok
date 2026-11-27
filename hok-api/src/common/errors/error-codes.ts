@@ -110,6 +110,10 @@ export const ERROR_CODES = {
   EVENT_NOT_ACTIVE: "EVENT_NOT_ACTIVE",
   /** `from`/`to` missing one side, reversed, or more than 92 days apart (400). */
   EVENT_RANGE_INVALID: "EVENT_RANGE_INVALID",
+  /** Only the Admin or the event's creator can delete it (403). */
+  EVENT_FORBIDDEN: "EVENT_FORBIDDEN",
+  /** The event still has parts (child events or tasks): delete or finish them first (409). */
+  EVENT_HAS_PARTS: "EVENT_HAS_PARTS",
 
   // -- Personal events + calendar feed (M5) ---------------------------------------
   /** No such personal event, or someone else's (managers see only their own) -- 404 either way. */

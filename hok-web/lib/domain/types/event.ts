@@ -66,6 +66,11 @@ export interface EventSummary {
   currentStagePosition: number;
   stageCount: number;
   version: number;
+  /** Round 6: when true the description is shown to the client too (else it is internal). */
+  descriptionVisibleToClient: boolean;
+  createdById: string | null;
+  /** Round 6: the caller may delete it (the Admin or its creator), computed by the server. */
+  canDelete: boolean;
 }
 
 export interface EventHistoryEntry {
@@ -82,6 +87,8 @@ export interface EventHistoryEntry {
 export interface EventDetail extends EventSummary {
   clientStatus: "active" | "paused" | "archived";
   description: string | null;
+  /** Round 6: the post caption / content; the client always sees it in the portal (detail only, not on list rows). */
+  caption: string | null;
   assignedTeam: string[];
   templateId: string | null;
   createdAt: string;

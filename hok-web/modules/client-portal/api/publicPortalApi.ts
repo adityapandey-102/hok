@@ -67,6 +67,10 @@ export interface PortalApprovalHistoryEntry {
 }
 
 export interface PortalEventDetail extends PortalEvent {
+  /** Round 6: the post caption / content the staff wrote for the client (absent when empty). */
+  caption?: string | null;
+  /** Round 6: the description, only when the staff chose to show it to the client. */
+  description?: string | null;
   updates: { stageName: string; note: string | null; createdAt: string }[];
   pendingApproval?: PortalPendingApproval | null;
   /** Decided approvals of stages the client approves, newest first (at most 20). */

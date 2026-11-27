@@ -7,6 +7,8 @@ import { Icon } from "../../../components/ui/Icon";
 import { Panel } from "../../../components/ui/Panel";
 import { Segmented } from "../../../components/ui/Segmented";
 import { StatusPill } from "../../../components/ui/StatusPill";
+import { EventLookPill } from "../../../components/ui/EventLookPill";
+import { eventLook, eventTitleClass } from "../../../lib/domain/utils/eventLook";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { ThemeToggle } from "../../../components/ui/ThemeToggle";
 import { LinkifiedText } from "../../../components/ui/LinkifiedText";
@@ -222,7 +224,7 @@ function CurrentProject({ event, zone, lastVisit, onOpen }: { event: PortalEvent
         </div>
         <div className="flex gap-1.5">
           <StatusPill label={eventTypeLabel(event.type)} tone="gray" />
-          {event.state !== "active" && <StatusPill label={event.state === "cancelled" ? "Cancelled" : "Postponed"} tone="red" />}
+          <EventLookPill look={eventLook(event)} />
         </div>
       </div>
 
@@ -290,11 +292,12 @@ function EventPanel({ icon, title, events: all, zone, lastVisit, onOpen, empty }
                 <span className="min-w-0 flex-1">
                   {/* The title button is stretched over the whole row (after:inset-0); the files tag sits above it. */}
                   <button type="button" onClick={() => onOpen(e.id)} className="block w-full text-left outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-4 focus-visible:after:ring-ring/25">
-                    <span className={`block truncate text-[14.5px] font-medium text-text-primary ${e.state === "cancelled" ? "line-through opacity-60" : ""}`}>{e.title}</span>
+                    <span className={`block truncate text-[14.5px] font-medium text-text-primary ${eventTitleClass(eventLook(e))}`}>{e.title}</span>
                     <span className="block truncate text-xs text-text-muted">{formatEventWhen(e, zone)}</span>
                   </button>
-                  {(e.awaitingYourApproval || e.fileCount > 0) && (
+                  {(e.awaitingYourApproval || e.fileCount > 0 || eventLook(e) !== "active") && (
                     <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <EventLookPill look={eventLook(e)} />
                       {e.awaitingYourApproval && <span className="inline-flex rounded-full bg-warning-bg px-2 py-0.5 text-[11px] font-semibold text-warning-text">Needs approval</span>}
                       {e.fileCount > 0 && <PortalFilesTag count={e.fileCount} ripple={shouldRipple(e.latestFileAt, lastVisit)} onClick={() => onOpen(e.id, "files")} />}
                     </span>
@@ -316,7 +319,6 @@ function EventPanel({ icon, title, events: all, zone, lastVisit, onOpen, empty }
                 </span>
                 <span className="hidden shrink-0 gap-1.5 md:flex">
                   <StatusPill label={eventTypeLabel(e.type)} tone="gray" />
-                  {e.state !== "active" && <StatusPill label={e.state === "cancelled" ? "Cancelled" : "Postponed"} tone="red" />}
                 </span>
                 <Icon name="chevron-right" size={15} className="shrink-0 text-text-muted transition-transform group-hover:translate-x-0.5" />
               </li>

@@ -97,6 +97,10 @@ export interface PortalApprovalHistoryEntry {
 }
 
 export interface PortalEventDetail extends PortalEvent {
+  /** Round 6: the event's "Caption / content" (null when empty). The client always sees it. */
+  caption: string | null;
+  /** Round 6: the description, ONLY when staff turned "Show the description to the client" on; otherwise null (the text never leaves the database). */
+  description: string | null;
   updates: PortalUpdate[];
   /** Newest first, at most PORTAL_ASSETS_LIMIT. */
   assets: PortalAsset[];

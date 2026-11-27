@@ -68,6 +68,16 @@ eventsRouter.patch(
   }),
 );
 
+/** Round 6: permanent delete -- the Admin or the event's creator (403 EVENT_FORBIDDEN otherwise); 409 EVENT_HAS_PARTS / CLIENT_ARCHIVED. */
+eventsRouter.delete(
+  "/:id",
+  requireCapability("events:write"),
+  asyncHandler(async (req, res) => {
+    await service.delete(callerOf(req), req.params.id!);
+    res.status(204).end();
+  }),
+);
+
 eventsRouter.post(
   "/:id/stage",
   requireCapability("events:write"),
